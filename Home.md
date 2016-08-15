@@ -1,14 +1,21 @@
-注意代码还不是原代码，需要粘贴代码并注意进行平台开发说明
+完整代码已上传github，https://github.com/54wall/LibgdxAndroidCamera
 
 ## 开发背景 ##
 
   简单介绍下自己，目前在人脸识别从事android开发与测试，公司的产品是人脸识别SDK，成品就是各种终端上的人脸识别设备，总监大人希望最好能有一个跨平台的开发框架，能够以一种语言为主，输出各种app。于是他找到了libGDX，一个多平台开发游戏的框架， 语言为java。libGDX是一个游戏开发工具，确切的说也就是一个java框架，按他的套路进行编写即可。
-    开始稍微看看游戏，有些误入歧途，然后他说要看看怎么掉摄像头。
+    开始稍微看看游戏，有些误入歧途，然后他说要看看怎么掉摄像头。然后我又误入歧途的寻找寻找了一些有意思的东西：一个是抓幽灵的游戏ChaseWhisplyProject，来自 <https://github.com/tvbarthel/ChaseWhisplyProject> 
+![ChaseWhisplyProject](https://github.com/54wall/LibgdxAndroidCamera/blob/master/readme_img/1.jpg)
 
-  感谢Github的分享，在libGDX的介绍wiki中，有达人分享了他使用libGDX调用android摄像头的实例，他在libGDX中调用摄像头的目的简单来说就是AR，使用者可以通过APP看到设备背后的路面，或者和真实世界有交互，就像PokemonGO一样，当然全部的这些也需要算法支持。但是时间是2013年，我拷贝下来，进行了微调，发现是可以实现的，鉴于目前网络上还真没有许多的实例说明如何在LibGDX中调用android摄像头，我搜索libgdx camera 大部分给我的结果都是libgdx中的镜头，就是跟随演员的镜头，而不是设备摄像头，这里也对这个实例进行一个记录和补充，以及简单的实现。
+另外一个beyondar，来自 <https://github.com/BeyondAR/beyondar> 
+
+![beyondar](https://github.com/54wall/LibgdxAndroidCamera/blob/master/readme_img/2.jpg)
+
+当然，上边两个多事在Android内实现的，而非在libgdx中实现，感谢Github，在libGDX的介绍中，有达人分享了他使用libGDX调用android摄像头的实例，他在libGDX中调用摄像头的目的简单来说就是AR，使用者可以通过APP看到设备背后的路面，或者和真实世界有交互，就像PokemonGO一样，当然全部的这些也需要算法支持。但是时间是2013年，我拷贝下来，进行了微调，发现是可以实现的，鉴于目前网络上还真没有许多的实例说明如何在LibGDX中调用android摄像头，我搜索libgdx camera 大部分给我的结果都是libgdx中的镜头，就是跟随演员的镜头，而不是设备摄像头，这里也对这个实例进行一个记录和补充，以及简单的实现。
+
+wiki地址：[https://github.com/libgdx/libgdx/wiki/Integrating-libgdx-and-the-device-camera](https://github.com/libgdx/libgdx/wiki/Integrating-libgdx-and-the-device-camera)
 
   下面我也是基于这篇文章进行翻译，顺序当然有所改变，还有原代码中有包含一个类似初始页面的SplashActivity的我没有实现，目前还没有去了解libGDX的三维编程，代码的源码已上传至GitHub，再好的文字也比不上源码。
-
+完整代码已上传github，https://github.com/54wall/LibgdxAndroidCamera
 **libGDX中到底是如何实现调用摄像头**
 
   很简单，就是在一个透明的画布上绘制libGDX的舞台演员，在画布的后边放置摄像头的预览画面。而文章主要解决的问题就是如何显示摄像头预览画面，和如何调用摄像头。
@@ -344,6 +351,126 @@ PictureCallback jpegPictureCallback = new PictureCallback() {
 };
 ```
   以上就是拍照的具体步骤，之后照片完成后，需要将图像数据进行保存到存储器上
+  拍照的具体功能实现了，为了在libgdx中能够看到摄像头，当然需要在实现ApplicationListener的主类的render（）进行设置了，我这里设置了三个按钮，功能分别是开启相机，进行拍摄，和一个控制人物移动的按钮（算是证明是在libgdx框架内部的）。
+原代码时触控进入相机预览，松开则进行拍照，我开始还没太理解，render中因为涉及到相机的功能切换，所以在libgdx主类中定义了相机的这几种状态
+```
+public enum Mode {
+		normal, prepare, preview, takePicture, waitForPictureReady,
+	}，
+```
+render（）中的代码非常长，不过就是在相机的各个状态中切换，具体代码如下：
+```
+	@Override
+	public void render() {
+		// Gdx.gl20.glClearColor(0.0f, 0f, 0.0f, 0.0f);//黑
+		// Gdx.gl.glClearColor(1, 1, 1, 1);//背景为白色
+		Gdx.gl.glClearColor(0.57f, 0.40f, 0.55f, 1.0f);// 紫色
+		Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);// 清屏		
+		render_preview();
+
+	}
+
+
+	public void render_preview() {
+		/* 我已经将preview变为takePicture状态移动到click中，实现先预览再拍照，这样便于理解相机的运行步骤 */
+		Gdx.gl20.glHint(GL20.GL_GENERATE_MIPMAP_HINT, GL20.GL_NICEST);
+		if (mode == Mode.takePicture) {
+			Gdx.gl20.glClearColor(0f, 0.0f, 0.0f, 0.0f);
+			if (deviceCameraControl != null) {
+				deviceCameraControl.takePicture();
+			}
+			mode = Mode.waitForPictureReady;
+		} else if (mode == Mode.waitForPictureReady) {
+			Gdx.gl20.glClearColor(0.0f, 0f, 0.0f, 0.0f);
+		} else if (mode == Mode.prepare) {
+			Gdx.gl20.glClearColor(0.0f, 0.0f, 0f, 0.6f);
+			if (deviceCameraControl != null) {
+				if (deviceCameraControl.isReady()) {
+					deviceCameraControl.startPreviewAsync();
+					mode = Mode.preview;
+				}
+			}
+		} else if (mode == Mode.preview) {
+			Gdx.gl20.glClearColor(0.0f, 0.0f, 0.0f, 0f);
+		} else {
+			/* mode = normal */
+			Gdx.gl20.glClearColor(0.0f, 0.0f, 0.6f, 1.0f);
+
+		}
+		Gdx.gl20.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
+		/* 下边放到texture.bind();时效果一致 */
+		batch.begin();	
+		stage.act(); // 更新舞台逻辑
+		batch.draw(texture, 0, 0, 3f*texture.getWidth(), 3f*texture.getHeight());
+		Gdx.app.log("", String.valueOf(texture.getWidth()));
+		//先绘制的就先出现，所以演员在texture上边，而不是被覆盖
+		//batch.draw(actorTexture, firstActor.getX(), firstActor.getY());//原大小
+		batch.draw(actorTexture, firstActor.getX(), firstActor.getY(),4*actorTexture.getWidth(),4*actorTexture.getWidth());//可控制绘制图像大小
+		button_move.draw(batch, 1.0f);
+		stage.draw();// 绘制舞台
+		batch.end();
+		Gdx.gl20.glEnable(GL20.GL_DEPTH_TEST);
+		Gdx.gl20.glEnable(GL20.GL_TEXTURE);
+		Gdx.gl20.glEnable(GL20.GL_TEXTURE_2D);
+		// Gdx.gl20.glEnable(GL20.GL_LINE_SMOOTH);//old
+		Gdx.gl20.glEnable(GL20.GL_LINE_LOOP);//54wall
+		Gdx.gl20.glDepthFunc(GL20.GL_LEQUAL);
+		Gdx.gl20.glClearDepthf(1.0F);
+		camera.update(true);
+		// camera.apply(Gdx.gl20);//old
+		texture.bind();
+
+		if (mode == Mode.waitForPictureReady) {
+			/*注意deviceCameraControl.getPictureData()得到的是byte[]，可见整体思路就是，
+			 *将Android摄像头得到byte[],然后将byte[]转换为Pixmap，最后将pixmap存为jpg,这样不适用Android端图片保存模式，
+			 *byte[]----Pixmap----jpg
+			 */
+			if (deviceCameraControl.getPictureData() != null) {
+				// camera picture was actually takentake Gdx Screenshot
+				Pixmap screenshotPixmap = getScreenshot(0, 0,
+						Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
+				Pixmap cameraPixmap = new Pixmap(
+						deviceCameraControl.getPictureData(), 0,
+						deviceCameraControl.getPictureData().length);
+				merge2Pixmaps(cameraPixmap, screenshotPixmap);
+				// we could call PixmapIO.writePNG(pngfile, cameraPixmap);
+				//仅保存screenshot，对同一时间的图片进行保存然后进行比较 
+				Pixmap screenshotPixmap_test = getScreenshot(0, 0,
+						Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
+				FileHandle jpgfile_screenshot = Gdx.files
+						.external("a_SDK_fail/libGdxSnapshot" + "_" + date
+								+ "_screenshot.jpg");
+				deviceCameraControl.saveAsJpeg(jpgfile_screenshot,
+						screenshotPixmap_test);
+				//仅保存cameraPixma，对同一时间的图片进行保存然后进行比较 
+				Pixmap cameraPixmap_test = new Pixmap(
+						deviceCameraControl.getPictureData(), 0,
+						deviceCameraControl.getPictureData().length);
+				FileHandle jpgfile_cameraPixmap = Gdx.files
+						.external("a_SDK_fail/libGdxSnapshot" + "_" + date
+								+ "_camera.jpg");
+				deviceCameraControl.saveAsJpeg(jpgfile_cameraPixmap,
+						cameraPixmap_test);
+				//保存混合之后的相片
+				FileHandle jpgfile = Gdx.files
+						.external("a_SDK_fail/libGdxSnapshot" + "_" + date
+								+ ".jpg");
+				Gdx.app.log("FileHandle", date);
+				time_1 = System.currentTimeMillis();
+				deviceCameraControl.saveAsJpeg(jpgfile, cameraPixmap);
+				time_2 = System.currentTimeMillis();
+				//可以得到35830ms=35s，所以非常忙，导致Mode非常缓慢的回到Mode.normal
+				Gdx.app.log("cost", String.valueOf(time_2 - time_1));
+				deviceCameraControl.stopPreviewAsync();
+				//保存文件后，mode回到normal继续render循环，所以中间停顿和logcat长时间未动的其实是卡住了Org
+				mode = Mode.normal;
+
+			}
+		}
+		// 这个log将会一直出现，所以render其实是一直在执行 
+		// Gdx.app.log("mode", String.valueOf(i_render++));
+	}
+```
 **如何实现libgdx端的截图**
 
   因为AndroidDeviceCameraController 实现两个接口: Camera.PictureCallback，所以可以直接调用，而deviceCameraControl.getPictureData()的byte[]数据则来自AndroidDeviceCameraController,如下
@@ -553,3 +680,8 @@ public void restoreFixedSize() {
  3. 提示3
 最后需要注意的
 我仅仅测试了一部分Android设备，不同的GPU会产生不同的现象。
+**完整代码已上传github**
+[https://github.com/54wall/LibgdxAndroidCamera](https://github.com/54wall/LibgdxAndroidCamera)
+最后的截图，按下camera可以开启相机，看下shot，就是进行拍摄，move可以控制猫向右侧移动
+
+![](https://github.com/54wall/LibgdxAndroidCamera/blob/master/readme_img/4.jpg)
